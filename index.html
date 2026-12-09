@@ -108,14 +108,25 @@ if (!valid) {
   document.getElementById("gBtn").addEventListener("click", submit);
   [first, last].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") submit(); }));
 
-  // Every fresh open starts at the dialog: first load, returning to the tab/app,
-  // and pages restored from the browser's back/forward cache.
+  // Every fresh open starts at the dialog. iPad Safari doesn't reliably fire a
+  // single event when a page is resumed, so several signals are used together.
+  const refocus = () => setTimeout(() => first.focus(), 200);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") resetToDialog();
-    else setTimeout(() => first.focus(), 200);
+    if (document.visibilityState === "hidden") resetToDialog(); else { resetToDialog(); refocus(); }
   });
   window.addEventListener("pagehide", resetToDialog);
-  window.addEventListener("pageshow", e => { if (e.persisted) { resetToDialog(); setTimeout(() => first.focus(), 200); } });
+  window.addEventListener("pageshow", () => { resetToDialog(); refocus(); }); // also covers back/forward cache
+  window.addEventListener("focus", () => { resetToDialog(); refocus(); });
+  document.addEventListener("resume", () => { resetToDialog(); refocus(); });
+
+  // Safety net: iOS freezes timers while a page is suspended. If the clock jumps
+  // forward between two ticks, the page was suspended and has just been resumed.
+  let lastTick = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    if (now - lastTick > 2000) { resetToDialog(); refocus(); }
+    lastTick = now;
+  }, 500);
 
   resetToDialog();
   setTimeout(() => first.focus(), 200);
