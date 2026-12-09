@@ -63,9 +63,7 @@ if (!valid) {
   const label = (device === "ipad" ? "iPad" : "Laptop") + " " + number;
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 
-  // Blurred placeholder behind the dialog (not the real code).
   const stage = document.createElement("div");
-  stage.innerHTML = drawQR("placeholder");
   document.body.appendChild(stage);
 
   const gate = document.createElement("div");
@@ -85,16 +83,41 @@ if (!valid) {
   // Commas separate the fields in the code, so they can't appear inside a name.
   const clean = s => s.replace(/,/g, " ").replace(/\s+/g, " ").trim();
   const first = document.getElementById("fFirst"), last = document.getElementById("fLast");
+  const msg = document.getElementById("gMsg");
+  let hideTimer = null;
+
+  // Back to the name dialog over a blurred placeholder (not the real code).
+  // Nothing entered by the previous user is kept.
+  function resetToDialog() {
+    clearTimeout(hideTimer);
+    stage.innerHTML = drawQR("placeholder");
+    first.value = ""; last.value = ""; msg.textContent = "";
+    gate.style.display = "flex";
+    void gate.offsetWidth;            // restart the fade-in
+    gate.classList.remove("out");
+  }
 
   function submit() {
     const name = clean(first.value), surname = clean(last.value);
-    if (!name || !surname) { document.getElementById("gMsg").textContent = "Podaj imię i nazwisko."; return; }
+    if (!name || !surname) { msg.textContent = "Podaj imię i nazwisko."; return; }
     stage.innerHTML = drawQR(number + "," + device + "," + name + "," + surname);
     gate.classList.add("out");
-    setTimeout(() => gate.remove(), 400);
+    hideTimer = setTimeout(() => { gate.style.display = "none"; }, 400);
   }
+
   document.getElementById("gBtn").addEventListener("click", submit);
   [first, last].forEach(el => el.addEventListener("keydown", e => { if (e.key === "Enter") submit(); }));
+
+  // Every fresh open starts at the dialog: first load, returning to the tab/app,
+  // and pages restored from the browser's back/forward cache.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") resetToDialog();
+    else setTimeout(() => first.focus(), 200);
+  });
+  window.addEventListener("pagehide", resetToDialog);
+  window.addEventListener("pageshow", e => { if (e.persisted) { resetToDialog(); setTimeout(() => first.focus(), 200); } });
+
+  resetToDialog();
   setTimeout(() => first.focus(), 200);
 }
 </script>
